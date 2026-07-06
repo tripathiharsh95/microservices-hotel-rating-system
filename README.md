@@ -1,209 +1,199 @@
-#  Hotel Rating System - Spring Boot Microservices
+# Hotel Rating System — Spring Boot Microservices
 
-A scalable **Hotel Rating System** built using **Spring Boot Microservices Architecture**. The project demonstrates how multiple independent services communicate using **REST APIs**, **OpenFeign**, and **RestTemplate**, while leveraging **Spring Cloud** components for service discovery, centralized configuration, and API routing.
+A scalable **Hotel Rating System** built using **Spring Boot Microservices Architecture**, demonstrating independently deployable services, service discovery, centralized configuration, and a **polyglot persistence** strategy across three different databases.
 
 ---
 
-##  Features
+## Overview
 
-- Microservices-based architecture
-- User, Hotel, and Rating Management
-- API Gateway for request routing
+This project simulates a real-world hotel rating platform split into independently deployable microservices — User, Hotel, and Rating — that communicate with each other over REST, register themselves with a service registry, and pull their configuration from a centralized config server. Each service uses the database best suited to its data model rather than a single shared database.
+
+---
+
+## Features
+
+- Microservices-based architecture with independently deployable services
+- User, Hotel, and Rating management
+- API Gateway for centralized request routing
 - Eureka Service Registry for service discovery
 - Spring Cloud Config Server for centralized configuration
-- Inter-service communication using:
-  - OpenFeign Client
-  - RestTemplate
-- OAuth2 Authentication using Okta
-- Spring Security Integration
-- Centralized Exception Handling
-- RESTful APIs
-- Maven Multi-Service Project
-- Layered Architecture (Controller → Service → Repository)
+- Inter-service communication using both **OpenFeign** (declarative) and **RestTemplate** (imperative)
+- OAuth2 authentication via **Okta**
+- Spring Security integration on all endpoints
+- Polyglot persistence — a different database per service
+- Centralized exception handling
+- Layered architecture (Controller → Service → Repository)
 
 ---
 
-##  Microservices Included
+## Microservices Included
 
-| Service | Description |
-|----------|-------------|
-| **API Gateway** | Routes incoming requests to appropriate microservices |
-| **Service Registry (Eureka)** | Registers and discovers all microservices |
-| **Config Server** | Provides centralized configuration for all services |
-| **User Service** | Manages user information and retrieves hotel ratings |
-| **Hotel Service** | Manages hotel details |
-| **Rating Service** | Stores and manages hotel ratings |
-
----
-
-##  Tech Stack
-
-### Backend
-- Java 21
-- Spring Boot 3
-- Spring MVC
-- Spring Data JPA
-- Spring Security
-- OAuth2 (Okta)
-
-### Spring Cloud
-- Spring Cloud Gateway
-- Eureka Server
-- Config Server
-- OpenFeign
-
-### Database
-- MySQL
-
-### Build Tool
-- Maven
-
-### Tools
-- IntelliJ IDEA
-- Postman
-- Git
-- GitHub
+| Service | Description | Database |
+|---|---|---|
+| **API Gateway** | Routes incoming requests to the appropriate microservice | — |
+| **Service Registry (Eureka)** | Registers and discovers all microservices | — |
+| **Config Server** | Provides centralized configuration for all services | — |
+| **User Service** | Manages user information and aggregates hotel ratings for a user | MySQL |
+| **Hotel Service** | Manages hotel details | MongoDB |
+| **Rating Service** | Stores and manages hotel ratings | PostgreSQL |
 
 ---
 
-##  Project Structure
+## Why Polyglot Persistence?
+
+Rather than using one database for everything, each service uses the database that best fits its data shape and access pattern:
+
+- **User Service → MySQL** — user records are structured and relational, and benefit from strong ACID guarantees for account-related data.
+- **Hotel Service → MongoDB** — hotel details (amenities, images, nested location data) are naturally document-shaped and don't need a fixed relational schema.
+- **Rating Service → PostgreSQL** — ratings benefit from strong consistency and richer querying/aggregation support (e.g., average rating per hotel).
+
+This also means each service can scale, back up, and evolve its schema independently of the others.
+
+---
+
+## Tech Stack
+
+**Backend:** Java 21, Spring Boot 3, Spring MVC, Spring Data JPA, Spring Security, OAuth2 (Okta)
+
+**Spring Cloud:** Spring Cloud Gateway, Eureka Server, Config Server, OpenFeign
+
+**Databases:** MySQL, MongoDB, PostgreSQL
+
+**Build Tool:** Maven
+
+**Tools:** IntelliJ IDEA, Postman, Git, GitHub
+
+---
+
+## Project Structure
 
 ```
-Hotel-Rating-Microservices
+microservices-hotel-rating-system
 │
 ├── ApiGateway
 ├── ConfigServer
-├── HotelService
-├── RatingService
 ├── ServiceRegistry
-└── UserService
+├── UserService      (MySQL)
+├── HotelService      (MongoDB)
+└── RatingService      (PostgreSQL)
 ```
 
 ---
 
-##  Architecture
+## Architecture
 
 ```
-                Client
-                  │
-                  ▼
-            API Gateway
-                  │
-      ┌───────────┼───────────┐
-      ▼           ▼           ▼
- User Service  Hotel Service Rating Service
-      │            │             │
-      └───────┬────┴─────────────┘
+                    Client
+                      │
+                      ▼
+                API Gateway
+                      │
+      ┌───────────────┼───────────────┐
+      ▼               ▼               ▼
+ User Service    Hotel Service    Rating Service
+ (MySQL)         (MongoDB)        (PostgreSQL)
+      │               │                │
+      └───────┬───────┴────────────────┘
               │
-        Eureka Server
+       Eureka Server
               │
-        Config Server
+       Config Server
 ```
 
 ---
 
-##  Microservice Communication
+## Microservice Communication
 
-### OpenFeign
-- User Service → Hotel Service
+| From → To | Method |
+|---|---|
+| User Service → Hotel Service | OpenFeign (declarative client) |
+| User Service → Rating Service | RestTemplate (imperative client) |
 
-### RestTemplate
-- User Service → Rating Service
-
----
-
-##  Security
-
-- OAuth2 Authentication
-- Okta Integration
-- Spring Security
-- Token-based Authorization
+Using both approaches in the same project was intentional — it demonstrates the trade-offs between declarative (Feign) and imperative (RestTemplate) inter-service communication styles.
 
 ---
 
-##  REST APIs
+## Security
 
-### User Service
-- Create User
-- Get User by ID
-- Get All Users
-
-### Hotel Service
-- Create Hotel
-- Get Hotel by ID
-- Get All Hotels
-
-### Rating Service
-- Create Rating
-- Get Ratings by User
-- Get Ratings by Hotel
+- OAuth2 authentication
+- Okta as the Identity Provider
+- Spring Security on all endpoints
+- Token-based authorization across the API Gateway and downstream services
 
 ---
 
-##  Getting Started
+## REST APIs
 
-### Clone Repository
+**User Service**
+- `POST /users` — Create user
+- `GET /users/{id}` — Get user by ID (includes aggregated hotel ratings)
+- `GET /users` — Get all users
 
+**Hotel Service**
+- `POST /hotels` — Create hotel
+- `GET /hotels/{id}` — Get hotel by ID
+- `GET /hotels` — Get all hotels
+
+**Rating Service**
+- `POST /ratings` — Create rating
+- `GET /ratings/user/{userId}` — Get ratings by user
+- `GET /ratings/hotel/{hotelId}` — Get ratings by hotel
+
+---
+
+## Getting Started
+
+### Prerequisites
+- Java 21
+- Maven
+- MySQL, MongoDB, and PostgreSQL running locally (or update connection strings to your instances)
+- An Okta developer account (for OAuth2 credentials)
+
+### Clone the repository
 ```bash
-git clone https://github.com/your-username/hotel-rating-microservices.git
-```
-
-### Navigate to Project
-
-```bash
-cd hotel-rating-microservices
+git clone https://github.com/tripathiharsh95/microservices-hotel-rating-system.git
+cd microservices-hotel-rating-system
 ```
 
 ### Configure
+- Set up MySQL, MongoDB, and PostgreSQL connection details in each service's `application.yml`
+- Add your Okta OAuth2 credentials (issuer URI, client ID/secret)
 
-- Configure MySQL
-- Update application.yml
-- Configure Okta credentials
-- Start Config Server
-- Start Eureka Server
-- Start all Microservices
-- Start API Gateway
+### Run order
+```bash
+# 1. Start Config Server
+# 2. Start Eureka Server (Service Registry)
+# 3. Start User Service, Hotel Service, Rating Service
+# 4. Start API Gateway
+```
 
----
-
-##  Technologies Demonstrated
-
-- Microservices Architecture
-- API Gateway Pattern
-- Service Discovery
-- Centralized Configuration
-- OAuth2 Authentication
-- Spring Security
-- REST APIs
-- OpenFeign
-- RestTemplate
-- Distributed System Communication
-- Exception Handling
-- Layered Architecture
+Once all services are registered with Eureka, all requests can be routed through the API Gateway.
 
 ---
 
-##  Learning Outcomes
+## Testing
 
-This project demonstrates:
-
-- Building scalable microservices
-- Secure REST APIs
-- Service-to-service communication
-- Spring Cloud ecosystem
-- Authentication & Authorization
-- Distributed architecture using Spring Boot
+All endpoints were tested using Postman. A collection covering User, Hotel, and Rating service endpoints is included in the `/postman` folder (add your exported collection here).
 
 ---
 
-##  Author
+## Learning Outcomes
+
+This project was built to practice:
+- Designing and deploying independent microservices
+- Service discovery and centralized configuration with Spring Cloud
+- Comparing declarative vs. imperative inter-service communication
+- Securing REST APIs with OAuth2 and Spring Security
+- Choosing the right database per service (polyglot persistence) instead of defaulting to one database for everything
+
+---
+
+## Author
 
 **Harsh Tripathi**
-
-GitHub: https://github.com/your-username
-
-LinkedIn: https://linkedin.com/in/your-linkedin
+GitHub: [github.com/tripathiharsh95](https://github.com/tripathiharsh95)
+LinkedIn: [linkedin.com/in/tripathiharsh95](https://linkedin.com/in/tripathiharsh95)
 
 ---
 
-##  If you found this project useful, don't forget to give it a Star!
+If you found this project useful, consider giving it a ⭐!
